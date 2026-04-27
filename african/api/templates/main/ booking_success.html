@@ -1,0 +1,25 @@
+<!-- core/templates/booking_success.html -->
+{% extends 'main/base.html' %}
+
+{% block title %}Booking Confirmed{% endblock %}
+
+{% block content %}
+<div class="container py-5 mt-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-8 text-center">
+            <div class="card bg-dark p-5">
+                <i class="fas fa-check-circle fa-5x" style="color: #ff6b00;"></i>
+                <h2 class="mt-4">Booking Confirmed!</h2>
+                <p class="lead">Thank you, {{ booking.name }}! Your {{ booking.tour.name }} safari has been booked.</p>
+                <div class="alert alert-success">
+                    <strong>Booking Reference:</strong> #{{ booking.id }}<br>
+                    <strong>Travel Date:</strong> {{ booking.travel_date }}<br>
+                    <strong>Payment Method:</strong> {{ booking.get_payment_method_display }}
+                </div>
+                <p>A confirmation email has been sent to {{ booking.email }}. Our team will contact you within 24 hours.</p>
+                <a href="{% url 'core:home' %}" class="btn btn-orange mt-3">Return to Home</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

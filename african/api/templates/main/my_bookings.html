@@ -1,0 +1,38 @@
+{% extends 'main/base.html' %}
+{% block content %}
+<div class="container py-5">
+    <h1>My Bookings</h1>
+    <form method="get" class="mb-3">
+        <label>Filter by Payment Method:</label>
+        <select name="payment_method" class="form-select w-auto d-inline-block ms-2">
+            <option value="all">All</option>
+            <option value="credit_card">Credit Card</option>
+            <option value="mpesa">M-Pesa</option>
+            <option value="paypal">PayPal</option>
+            <option value="bank_transfer">Bank Transfer</option>
+        </select>
+        <button type="submit" class="btn btn-primary ms-2">Filter</button>
+    </form>
+    <table class="table table-striped">
+        <thead>
+            <tr><th>ID</th><th>Tour</th><th>Date</th><th>Travelers</th><th>Total</th><th>Payment Method</th><th>Status</th><th>Receipt</th></tr>
+        </thead>
+        <tbody>
+            {% for b in bookings %}
+            <tr>
+                <td>#{{ b.id }}</td>
+                <td>{{ b.tour.name }}</td>
+                <td>{{ b.booking_date }}</td>
+                <td>{{ b.number_of_people }}</td>
+                <td>${{ b.total_price }}</td>
+                <td>{{ b.get_payment_method_display }}</td>
+                <td>{% if b.status == 'confirmed' %}<span class="badge bg-success">Confirmed</span>{% else %}<span class="badge bg-warning">Pending</span>{% endif %}</td>
+                <td><a href="{% url 'main:booking_confirmation' b.id %}" class="btn btn-sm btn-primary">Receipt</a></td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="8">No bookings yet. <a href="{% url 'main:tour_list' %}">Book a safari</a></td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

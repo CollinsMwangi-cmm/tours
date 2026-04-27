@@ -1,0 +1,29 @@
+{% extends 'main/base.html' %}
+{% block content %}
+<div class="container py-5">
+    <h1 class="section-title">Safari Tours in Kenya</h1>
+    <p>We have different types of Kenya safari packages available for you to choose from ranging from short stays to longer durations depending on the location. We feature tours from Kenya, Tanzania and Uganda which are either destination specific or a combination of some of the countries mentioned.</p>
+    <div class="row g-4 mt-3">
+        {% for tour in tours %}
+        <div class="col-md-4">
+            <div class="card h-100">
+                {% if tour.image %}
+                    <img src="{{ tour.image.url }}" class="card-img-top" style="height:220px; object-fit:cover;">
+                {% else %}
+                    <img src="https://via.placeholder.com/400x250?text=No+Image" class="card-img-top" style="height:220px; object-fit:cover;">
+                {% endif %}
+                <div class="card-body">
+                    <h5 class="card-title">{{ tour.name }}</h5>
+                    <p>{{ tour.short_description|truncatewords:15 }}</p>
+                    <p><i class="fas fa-clock"></i> {{ tour.duration }} | <i class="fas fa-users"></i> Max {{ tour.max_people }}</p>
+                    <p class="text-warning h4">${{ tour.price }} <small>/person</small></p>
+                    <a href="{% url 'api:tour_detail' tour.slug %}" class="btn btn-primary">View Details</a>
+                </div>
+            </div>
+        </div>
+        {% empty %}
+        <p class="text-center">No tours available yet.</p>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

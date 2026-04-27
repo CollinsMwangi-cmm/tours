@@ -1,0 +1,10 @@
+/* Target the brand logo */
+.brand-image {
+    width: 40px !important;   /* or any width */
+    height: auto !important;  /* maintain aspect ratio */
+}
+/* Or more specifically */
+.navbar-brand .brand-image {
+    max-height: 40px;
+    width: auto;
+}

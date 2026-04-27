@@ -1,0 +1,18 @@
+{% extends 'main/base.html' %}
+{% block content %}
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-md-6">
+            <div class="card p-4">
+                <h2>Credit Card Payment</h2>
+                <div class="alert alert-info">Tour: {{ booking.tour.name }}<br>Amount: ${{ booking.total_price }}</div>
+                <form method="post">
+                    {% csrf_token %}
+                    {{ form.as_p }}
+                    <button type="submit" class="btn btn-primary w-100">Pay ${{ booking.total_price }}</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,253 @@
+{% extends 'main/base.html' %}
+{% load static %}
+
+{% block content %}
+{# Bootstrap 5 Carousel Slider #}
+
+{% if sliders and sliders|length > 0 %}
+<div id="heroCarousel" class="carousel slide" data-bs-ride="carousel">
+    {# Indicators #}
+    <div class="carousel-indicators">
+        {% for slide in sliders %}
+            <button
+                type="button"
+                data-bs-target="#heroCarousel"
+                data-bs-slide-to="{{ forloop.counter0 }}"
+                class="{% if forloop.first %}active{% endif %}"
+                aria-label="Slide {{ forloop.counter }}">
+            </button>
+        {% endfor %}
+    </div>
+
+    {# Carousel inner slides #}
+    <div class="carousel-inner">
+        {% for slide in sliders %}
+            <div class="carousel-item {% if forloop.first %}active{% endif %}" style="height: 500px;">
+                {% if slide.image %}
+                    <img
+                        src="{{ slide.image.url }}"
+                        alt="{{ slide.title|default:'Slide image' }}"
+                        class="d-block w-100 h-100"
+                        style="object-fit: cover;"
+                        loading="lazy">
+                {% else %}
+                    <img
+                        src="https://via.placeholder.com/1920x500?text=No+Image"
+                        alt="Placeholder"
+                        class="d-block w-100 h-100"
+                        style="object-fit: cover;"
+                        loading="lazy">
+                {% endif %}
+
+                {# Caption (hidden on mobile) #}
+                <div class="carousel-caption d-none d-md-block">
+                    {% if slide.title %}
+                        <h5>{{ slide.title }}</h5>
+                    {% endif %}
+                    {% if slide.subtitle %}
+                        <p>{{ slide.subtitle }}</p>
+                    {% endif %}
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+
+    {# Controls #}
+    <button class="carousel-control-prev" type="button" data-bs-target="#heroCarousel" data-bs-slide="prev">
+        <span class="carousel-control-prev-icon" aria-hidden="true"></span>
+        <span class="visually-hidden">Previous</span>
+    </button>
+    <button class="carousel-control-next" type="button" data-bs-target="#heroCarousel" data-bs-slide="next">
+        <span class="carousel-control-next-icon" aria-hidden="true"></span>
+        <span class="visually-hidden">Next</span>
+    </button>
+</div>
+{% else %}
+<div style="height: 500px; background: #f0f0f0; display: flex; align-items: center; justify-content: center;">
+    <p class="text-muted">No slider images available.</p>
+</div>
+{% endif %}
+
+<!-- About Section (image instead of video) -->
+<div class="container py-5">
+    <div class="row align-items-center">
+        <div class="col-md-6">
+            <h2>Kenya Expresso Tours and Safaris Ltd</h2>
+            <h3 class="text-warning">What We Offer</h3>
+            <p>Kenya Expresso Tours and Safaris Ltd is a Tours & travel agency offering Kenya safari tours. Our aim is to serve all travelers all over the World in a manner to enjoy God's creations, Travelling across this beautiful Africa continent which offers breathtaking landscapes mountains, plateaus and gorges - that guarantee incredible wildlife sightings. Exploring Nature, beautiful scenery, among the world's most picturesque natural wonders, discovering the world's most amazing animals like big CATs. Mammals, Birds, Reptiles, Amphibians, Fish, and Invertebrates. the best thing you can do in life, is the right choice. Let your choice reflect your hope.</p>
+        </div>
+        <div class="col-md-6">
+            <img src="https://images.unsplash.com/photo-1516426122078-c23e76319801?w=600" class="img-fluid rounded" alt="About Us">
+        </div>
+    </div>
+</div>
+
+<!-- Popular Day Trips (4 cards) -->
+<div class="container py-4">
+    <h2 class="section-title">Popular Day Trips</h2>
+    <div class="row g-4">
+        {% for tour in popular_trips %}
+        <div class="col-md-3">
+            <div class="card h-100">
+                <img src="{{ tour.image.url|default:'https://via.placeholder.com/300x200' }}" class="card-img-top" style="height:200px; object-fit:cover;">
+                <div class="card-body">
+                    <h5 class="card-title">{{ tour.name }}</h5>
+                    <p class="card-text">{{ tour.short_description|truncatewords:10 }}</p>
+                    <p class="text-warning">From ${{ tour.price }}</p>
+                    <a href="{% url 'api:tour_detail' tour.slug %}" class="btn btn-primary btn-sm">View Trip</a>
+                </div>
+            </div>
+        </div>
+        {% empty %}
+        <p class="text-center">No day trips added yet. Add some via admin.</p>
+        {% endfor %}
+    </div>
+</div>
+
+<!-- Why Book With Us (3 icons) -->
+<div class="container py-4">
+    <h2 class="section-title">Why Book With Us</h2>
+    <div class="row">
+        <div class="col-md-4"><div class="icon-box"><i class="fas fa-map-marked-alt"></i><h4>Local Guides</h4><p>Born and raised in Kenya</p></div></div>
+        <div class="col-md-4"><div class="icon-box"><i class="fas fa-users"></i><h4>Group Discounts</h4><p>Save when you bring friends</p></div></div>
+        <div class="col-md-4"><div class="icon-box"><i class="fab fa-whatsapp"></i><h4>WhatsApp Support</h4><p>Reply within 30 minutes</p></div></div>
+    </div>
+</div>
+
+<!-- Multi-Day Safaris (3 cards) -->
+<div class="container py-4">
+    <h2 class="section-title">Multi-Day Safaris</h2>
+    <p class="lead">For when you have more time</p>
+    <div class="row g-4">
+        {% for tour in multi_day_safaris %}
+        <div class="col-md-4">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5 class="card-title">{{ tour.name }}</h5>
+                    <p>{{ tour.duration }}</p>
+                    <p class="text-warning">From ${{ tour.price }}</p>
+                    <a href="{% url 'api:tour_detail' tour.slug %}" class="btn btn-primary">Book Now</a>
+                </div>
+            </div>
+        </div>
+        {% empty %}
+        <p>No multi-day safaris yet.</p>
+        {% endfor %}
+    </div>
+</div>
+
+<!-- Call to Action -->
+<div class="bg-dark py-5 text-center" style="background: linear-gradient(rgba(0,0,0,0.7), rgba(0,0,0,0.7)), url('https://images.unsplash.com/photo-1534177616072-ef7dc120449d?w=1600'); background-size:cover;">
+    <div class="container">
+        <h2>Ready for your Nairobi adventure?</h2>
+        <a href="{% url 'api:safari_tours' %}" class="btn btn-primary btn-lg mt-3">Book Your Trip Now</a>
+    </div>
+</div>
+
+<!-- Travel Insights & Tips (3 blog posts) -->
+<div class="container py-5">
+    <h2 class="section-title">Travel Insights & Tips</h2>
+    <p>Dive into our blog for expert travel tips, destination highlights, and inspiring stories! Stay updated with the latest in adventure travel and wildlife experiences to enhance your journey.</p>
+    <div class="row g-4">
+        {% for post in blog_posts %}
+        <div class="col-md-4">
+            <div class="card h-100">
+                <img src="{{ post.image.url }}" class="card-img-top" style="height:200px; object-fit:cover;">
+                <div class="card-body">
+                    <h5 class="card-title">{{ post.title }}</h5>
+                    <p class="card-text">{{ post.excerpt|truncatewords:20 }}</p>
+                    <a href="#" class="btn btn-outline-primary">Read More</a>
+                </div>
+            </div>
+        </div>
+        {% empty %}
+        <p>No blog posts yet. Add them via admin.</p>
+        {% endfor %}
+    </div>
+</div>
+
+<!-- ========== SCROLL TO TOP BUTTON (FLOATING + ANIMATED) ========== -->
+<style>
+    /* Floating button styling */
+    .scroll-to-top {
+        position: fixed;
+        bottom: 30px;
+        right: 30px;
+        width: 50px;
+        height: 50px;
+        background-color: #ff8c00;
+        color: #000;
+        border-radius: 50%;
+        text-align: center;
+        line-height: 50px;
+        font-size: 24px;
+        cursor: pointer;
+        z-index: 1000;
+        opacity: 0;
+        visibility: hidden;
+        transition: all 0.3s ease-in-out;
+        box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+        border: none;
+        outline: none;
+    }
+
+    .scroll-to-top.show {
+        opacity: 1;
+        visibility: visible;
+    }
+
+    .scroll-to-top:hover {
+        background-color: #e07c00;
+        transform: translateY(-5px) scale(1.05);
+        box-shadow: 0 8px 20px rgba(0,0,0,0.4);
+    }
+
+    /* Animation on click (bounce) */
+    .scroll-to-top:active {
+        transform: scale(0.95);
+    }
+
+    /* Responsive: adjust for smaller screens */
+    @media (max-width: 768px) {
+        .scroll-to-top {
+            width: 40px;
+            height: 40px;
+            line-height: 40px;
+            font-size: 20px;
+            bottom: 20px;
+            right: 20px;
+        }
+    }
+</style>
+
+<button class="scroll-to-top" id="scrollToTopBtn" aria-label="Scroll to top">
+    <i class="fas fa-arrow-up"></i>
+</button>
+
+<script>
+    (function() {
+        // Get the button
+        var scrollBtn = document.getElementById('scrollToTopBtn');
+
+        // Show/hide button based on scroll position
+        window.addEventListener('scroll', function() {
+            if (window.scrollY > 300) {
+                scrollBtn.classList.add('show');
+            } else {
+                scrollBtn.classList.remove('show');
+            }
+        });
+
+        // Scroll to top smoothly when button is clicked
+        scrollBtn.addEventListener('click', function(e) {
+            e.preventDefault();
+            window.scrollTo({
+                top: 0,
+                behavior: 'smooth'
+            });
+        });
+    })();
+</script>
+<!-- ========== END SCROLL TO TOP BUTTON ========== -->
+
+{% endblock %}

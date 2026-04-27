@@ -1,0 +1,30 @@
+{% extends 'main/base.html' %}
+{% block content %}
+<div class="container py-5">
+    <h1 class="section-title">Kenya's National Parks</h1>
+    <div class="row g-4">
+        {% for park in parks %}
+        <div class="col-md-6">
+            <div class="card mb-3">
+                <div class="row g-0">
+                    <div class="col-md-4">
+                        <img src="{{ park.image.url }}" class="img-fluid rounded-start" style="height:100%; object-fit:cover;">
+                    </div>
+                    <div class="col-md-8">
+                        <div class="card-body">
+                            <h5 class="card-title">{{ park.name }}</h5>
+                            <p><i class="fas fa-map-marker-alt"></i> {{ park.location }}</p>
+                            <p>{{ park.description|truncatewords:30 }}</p>
+                            <p><strong>Best time:</strong> {{ park.best_time }}</p>
+                            <a href="{% url 'api:national_park_detail' slug=park.slug %}" class="btn btn-sm btn-primary">Learn More</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% empty %}
+        <p>No parks added yet.</p>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

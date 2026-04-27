@@ -1,0 +1,27 @@
+{% extends 'main/base.html' %}
+{% block content %}
+<div class="container py-5">
+    <div class="row">
+        <div class="col-md-6">
+            <img src="{{ park.image.url }}" class="img-fluid rounded" alt="{{ park.name }}">
+        </div>
+        <div class="col-md-6">
+            <h1>{{ park.name }}</h1>
+            <p><i class="fas fa-map-marker-alt"></i> {{ park.location }}</p>
+            <p><strong>Best time to visit:</strong> {{ park.best_time }}</p>
+            <hr>
+            <h4>Description</h4>
+            <p>{{ park.description }}</p>
+            <h4>Main Attractions</h4>
+            <ul>
+                {% for attraction in attractions %}
+                    <li>{{ attraction }}</li>
+                {% empty %}
+                    <li>No attractions listed.</li>
+                {% endfor %}
+            </ul>
+            <a href="{% url 'api:national_parks' %}" class="btn btn-secondary">← Back to Parks</a>
+        </div>
+    </div>
+</div>
+{% endblock %}
