@@ -1,0 +1,9 @@
+{% extends 'main/base.html' %}
+{% block content %}
+<div class="container text-center mt-5 mb-5 pb-5 pt-5">
+    <h2>Processing your Payment...</h2>
+    <p>We have sent an M-Pesa prompt to your phone. Please enter your PIN to confirm the payment.</p>
+    <p class="text-muted">Once you have entered your PIN, you can check your booking status.</p>
+    <a href="{% url 'api:my_bookings' %}" class="btn btn-primary mt-3">View My Bookings</a>
+</div>
+{% endblock %}

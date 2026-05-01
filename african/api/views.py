@@ -1,16 +1,13 @@
 from django.shortcuts import render
 from .models import *
-# main/views.py
-import uuid
-from django.shortcuts import render, redirect, get_object_or_404
-from django.contrib.auth.decorators import login_required
-from django.contrib import messages
-from django.db import transaction
-from .models import Tour, Booking, PaymentTransaction
-from .forms import (
-    TourBookingForm, PaymentMethodForm, CreditCardPaymentForm,
-    MpesaPaymentForm, PayPalPaymentForm, BankTransferForm
-)
+
+from django.urls import reverse
+from django_daraja.mpesa.core import MpesaClient
+import requests
+import logging
+
+
+
 # main/views.py (corrected stripe_webhook function)
 import stripe
 from django.conf import settings
@@ -37,10 +34,8 @@ from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.views.decorators.csrf import csrf_exempt
 from django.http import JsonResponse, HttpResponse
-from .utils import MpesaClient
-from .models import Booking, PaymentTransaction  # Adjust import
 
-mpesa_client = MpesaClient()
+from .models import Booking, PaymentTransaction  # Adjust import
 # payments/views.py (continued)
 import stripe
 from django.conf import settings
@@ -106,75 +101,57 @@ def home(request):
 
 
 
-
-
-@login_required
-def initiate_mpesa_payment(request, booking_id):
-    """View to handle the M-Pesa payment form and initiate STK push."""
-    booking = get_object_or_404(Booking, id=booking_id, user=request.user)
-    if request.method == 'POST':
-        phone_number = request.POST.get('phone_number')
-        # Ensure phone number is in the correct format (e.g., 2547XXXXXXXX)
-        if not phone_number.startswith('254'):
-            phone_number = '254' + phone_number.lstrip('0')
-        account_ref = f"BOOK{booking.id}"
-        response = mpesa_client.stk_push(
-            phone_number=phone_number,
-            amount=str(booking.total_price),
-            account_reference=account_ref,
-            transaction_desc=f"Payment for {booking.tour.name}"
-        )
-        if response.get('ResponseCode') == '0':
-            # Save the CheckoutRequestID to track this transaction
-            booking.transaction_id = response.get('CheckoutRequestID')
-            booking.save()
-            messages.info(request, "STK Push sent. Please check your phone and enter your PIN to complete payment.")
-            return redirect('payment_status', booking_id=booking.id)
-        else:
-            messages.error(request, f"STK Push failed: {response.get('errorMessage')}")
-    return render(request, 'payments/mpesa_payment.html', {'booking': booking})
-
 @login_required
 def payment_status(request, booking_id):
     """View to show the status of a payment."""
     booking = get_object_or_404(Booking, id=booking_id, user=request.user)
-    return render(request, 'payments/payment_status.html', {'booking': booking})
+    return render(request, 'main/payment_status.html', {'booking': booking})
 
 @csrf_exempt
 def mpesa_callback(request):
     """Callback URL for Safaricom to send payment confirmation."""
     data = json.loads(request.body)
+
     print("M-Pesa Callback Received:", data)
     # Extract transaction details
     stk_callback = data.get('Body', {}).get('stkCallback', {})
     result_code = stk_callback.get('ResultCode')
     checkout_request_id = stk_callback.get('CheckoutRequestID')
-    try:
+
+    # Find the MpesaReceiptNumber which prooves payment
+
+    receipt_number = None
+    callback_metadata = stk_callback.get('CallbackMetadata', {}).get('Item', [])
+    for item in callback_metadata:
+        if item.get('Name') == 'MpesaReceiptNumber':
+            receipt_number = item.get('Value')
+            
+    
+    if result_code == 0:
+        print(f"Payment successful. Receipt number: {receipt_number}")
+        # logic to mark booking.payment_status as 'completed' and save receipt number in payment details
         booking = Booking.objects.get(transaction_id=checkout_request_id)
-        if result_code == 0: # Payment successful
-            booking.payment_status = 'completed'
-            booking.status = 'confirmed'
-            booking.save()
-            # Create a transaction record
-            PaymentTransaction.objects.create(
-                booking=booking,
-                payment_method='mpesa',
-                amount=booking.total_price,
-                transaction_id=checkout_request_id,
-                status='completed',
-                payment_details=stk_callback
+         
+        booking.payment_status = 'completed'
+        booking.status = 'confirmed'
+        booking.save()
+        # Create a transaction record
+        PaymentTransaction.objects.create(
+            booking=booking,
+            payment_method='mpesa',
+            amount=booking.total_price,
+            transaction_id=checkout_request_id,
+            status='completed',
+            payment_details=stk_callback
             )
-        else:
-            # Payment failed
-            booking.payment_status = 'failed'
-            booking.save()
-    except Booking.DoesNotExist:
-        print(f"Booking not found for CheckoutRequestID: {checkout_request_id}")
-    return HttpResponse(status=200)
 
+    else:
+        print(f"Payment failed with code {result_code}.")
 
+    return HttpResponse("OK",status=200)
 
-
+   
+   
 
 def create_stripe_checkout_session(request, booking_id):
     """Create a Stripe Checkout Session and redirect user to payment page."""
@@ -419,7 +396,7 @@ def tour_detail(request, slug):
                 'number_of_people': form.cleaned_data['number_of_people'],
                 'special_requests': form.cleaned_data['special_requests'],
             }
-            return redirect('main:payment_method_select')
+            return redirect('api:payment_method_select')
     else:
         form = TourBookingForm(initial={'tour_id': tour.id})
     return render(request, 'main/tour_detail.html', {'tour': tour, 'form': form})
@@ -428,7 +405,7 @@ def tour_detail(request, slug):
 def payment_method_select(request):
     if 'booking_data' not in request.session:
         messages.error(request, "Please start booking from a tour page.")
-        return redirect('main:tour_list')
+        return redirect('api:tour_list')
     
     if request.method == 'POST':
         form = PaymentMethodForm(request.POST)
@@ -456,11 +433,11 @@ def payment_method_select(request):
             if payment_method == 'credit_card':
                 return redirect('main:payment_credit_card', booking_id=booking_id)
             elif payment_method == 'mpesa':
-                return redirect('main:payment_mpesa', booking_id=booking_id)
+                return redirect('api:payment_mpesa', booking_id=booking_id)
             elif payment_method == 'paypal':
-                return redirect('main:payment_paypal', booking_id=booking_id)
+                return redirect('api:payment_paypal', booking_id=booking_id)
             elif payment_method == 'bank_transfer':
-                return redirect('main:payment_bank_transfer', booking_id=booking_id)
+                return redirect('api:payment_bank_transfer', booking_id=booking_id)
     else:
         form = PaymentMethodForm()
     return render(request, 'main/payment_method_select.html', {'form': form})
@@ -498,56 +475,141 @@ def payment_mpesa(request, booking_id):
     booking = get_object_or_404(Booking, id=booking_id, user=request.user)
     if booking.payment_status == 'completed':
         messages.warning(request, "This booking has already been paid.")
-        return redirect('main:my_bookings')
+        return redirect('api:my_bookings')
     
     if request.method == 'POST':
         form = MpesaPaymentForm(request.POST)
         if form.is_valid():
-            txn_id = f"MPESA_{uuid.uuid4().hex[:8].upper()}"
-            booking.payment_status = 'completed'
-            booking.status = 'confirmed'
-            booking.transaction_id = txn_id
-            booking.save()
-            PaymentTransaction.objects.create(
-                booking=booking,
-                payment_method='mpesa',
-                amount=booking.total_price,
-                transaction_id=txn_id,
-                payment_details={'phone': form.cleaned_data['phone_number']}
-            )
-            messages.success(request, "M-Pesa payment successful! Your booking is confirmed.")
-            return redirect('main:booking_confirmation', booking_id=booking.id)
+            phone_number = form.cleaned_data['phone_number']
+            
+            # format the number correctly
+            if not phone_number.startswith('254'):
+                phone_number = '254' + phone_number.lstrip('0')
+                
+            amount = int(booking.total_price)
+            account_reference = f"BOOK{booking.id}"
+            transaction_desc = f"Payment for {booking.tour.name}"
+
+            # The url to your callback view
+            callback_url = request.build_absolute_uri(reverse('api:mpesa_callback'))
+
+            try:
+                cl = MpesaClient()
+                response = cl.stk_push(phone_number, amount, account_reference, transaction_desc, callback_url)
+                print("Safaricom API Response:", response.json() if hasattr(response, 'json') else response)
+
+                # Extract the tracking ID from the response and save it
+                try:
+                    response_data = response if isinstance(response, dict) else response.json()
+                    if 'CheckoutRequestID' in response_data:
+                        booking.transaction_id = response_data['CheckoutRequestID']
+                        booking.save()
+                except Exception as parse_e:
+                    print(f"Warning: Could not save CheckoutRequestID: {str(parse_e)}")
+
+                messages.info(request, "STK Push sent. Please check your phone and enter your PIN to complete payment.")
+                return redirect('api:payment_status', booking_id=booking.id)
+            except Exception as e:
+                messages.error(request, f"Failed to connect to M-pesa: {str(e)}")
     else:
         form = MpesaPaymentForm()
+
     return render(request, 'main/payment_mpesa.html', {'booking': booking, 'form': form})
+
+
+
+def get_paypal_access_token():
+    """
+    Helper function to authenticate with PayPAl.
+    """
+    url ="https://api-m.sandbox.paypal.com/v1/oauth2/token" # use live url for production
+    headers = {
+        "Accept": "application/json",
+        "Accept-Language": "en_us"
+               }
+    data = {"grant_type":"client_credentials"}
+
+    response = requests.post(
+        url,
+        auth=(settings.PAYPAL_CLIENT_ID,
+              settings.PAYPAL_SECRET_KEY),
+              headers=headers,
+              data=data
+    )
+    if response.status_code == 200:
+        return response.json().get('access_token')
+    return None
+
 
 @login_required
 def payment_paypal(request, booking_id):
     booking = get_object_or_404(Booking, id=booking_id, user=request.user)
+
     if booking.payment_status == 'completed':
         messages.warning(request, "This booking has already been paid.")
-        return redirect('main:my_bookings')
+        return redirect("api:my_bookings")
     
     if request.method == 'POST':
-        form = PayPalPaymentForm(request.POST)
-        if form.is_valid():
-            txn_id = f"PYPL_{uuid.uuid4().hex[:10].upper()}"
+        paypal_order_id = request.POST.get('order_id')
+
+        if not paypal_order_id:
+            messages.error(request, "invalid Payment details")
+            return redirect('api:payment_paypal', booking_id=booking_id)
+        
+        access_token = get_paypal_access_token()
+        if not access_token:
+            messages.error(request, "Payment gateway configuration error.")
+            return redirect("api:payment_paypal", booking_id=booking_id)
+        
+        # Capture the payment officially via paypal API
+        capture_url = f"https://api-m.sandbox.paypal.com/v2/checkout/orders/{paypal_order_id}/capture"
+        headers = {
+            "Content-Type":"application/json",
+            "Authorization": f"Bearer {access_token}"
+        }
+
+        response = requests.post(capture_url, headers=headers)
+        capture_data = response.json()
+
+        if response.status_code == 201 and capture_data.get('status') == 'COMPLETED':
+            # extract the actual transaction id from Paypal
+            try:
+                actual_txn_id = capture_data['purchase_units'][0]['payments']['captures'][0]['id']
+                payer_email = capture_data['payer']['email_address']
+            except (KeyError, IndexError):
+                actual_txn_id = paypal_order_id
+                payer_email = "unknown@paypal.com"
+
+            # update the database
             booking.payment_status = 'completed'
             booking.status = 'confirmed'
-            booking.transaction_id = txn_id
+            booking.transaction_id = actual_txn_id
             booking.save()
+        
             PaymentTransaction.objects.create(
                 booking=booking,
                 payment_method='paypal',
                 amount=booking.total_price,
-                transaction_id=txn_id,
-                payment_details={'email': form.cleaned_data['email']}
+                transaction_id=actual_txn_id,
+                payment_details={
+                    'email': payer_email,
+                    'paypal_order_id': paypal_order_id
+                }
             )
+
             messages.success(request, "PayPal payment successful! Your booking is confirmed.")
-            return redirect('main:booking_confirmation', booking_id=booking.id)
+            return redirect('api:booking_confirmation', booking_id=booking_id)
+
+        else:   
+            messages.error(request, "Payment could not be captured. Please try again.")
+            return redirect('api:payment_paypal', booking_id=booking_id)
     else:
-        form = PayPalPaymentForm()
-    return render(request, 'main/payment_paypal.html', {'booking': booking, 'form': form})
+        # GET request: render the page with the paypal JS buttons
+        context = { 
+            'booking' : booking,
+            'paypal_client_id': settings.PAYPAL_CLIENT_ID
+        }
+        return render(request, 'main/payment_paypal.html', context)
 
 @login_required
 def payment_bank_transfer(request, booking_id):

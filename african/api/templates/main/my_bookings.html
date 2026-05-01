@@ -27,7 +27,7 @@
                 <td>${{ b.total_price }}</td>
                 <td>{{ b.get_payment_method_display }}</td>
                 <td>{% if b.status == 'confirmed' %}<span class="badge bg-success">Confirmed</span>{% else %}<span class="badge bg-warning">Pending</span>{% endif %}</td>
-                <td><a href="{% url 'main:booking_confirmation' b.id %}" class="btn btn-sm btn-primary">Receipt</a></td>
+                <td><a href="{% url 'api:booking_confirmation' b.id %}" class="btn btn-sm btn-primary">Receipt</a></td>
             </tr>
             {% empty %}
             <tr><td colspan="8">No bookings yet. <a href="{% url 'main:tour_list' %}">Book a safari</a></td></tr>

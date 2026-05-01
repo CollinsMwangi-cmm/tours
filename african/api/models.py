@@ -78,7 +78,11 @@ class Booking(models.Model):
         ('paypal', 'PayPal'),
         ('bank_transfer', 'Bank Transfer'),
     ]
-    STATUS = [('pending', 'Pending'), ('confirmed', 'Confirmed'), ('cancelled', 'Cancelled')]
+    STATUS = [
+        ('pending', 'Pending'), 
+        ('confirmed', 'Confirmed'), 
+        ('cancelled', 'Cancelled'),
+    ]
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='bookings')
     tour = models.ForeignKey(Tour, on_delete=models.CASCADE, related_name='bookings')
     booking_date = models.DateField(default=timezone.now)
@@ -104,8 +108,6 @@ class PaymentTransaction(models.Model):
     status = models.CharField(max_length=20, default='completed')
     payment_details = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
-
-
 
 
 

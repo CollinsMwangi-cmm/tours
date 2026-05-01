@@ -18,7 +18,7 @@
                     <p><strong>Payment Method:</strong> {{ booking.get_payment_method_display }}</p>
                     <p><strong>Transaction ID:</strong> {{ booking.transaction_id }}</p>
                 </div>
-                <a href="{% url 'main:my_bookings' %}" class="btn btn-primary mt-3">View My Bookings</a>
+                <a href="{% url 'api:my_bookings' %}" class="btn btn-primary mt-3">View My Bookings</a>
             </div>
         </div>
     </div>

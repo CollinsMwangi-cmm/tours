@@ -28,7 +28,6 @@ urlpatterns = [
 
 
        # M-Pesa
-    path('mpesa/initiate/<int:booking_id>/', views.initiate_mpesa_payment, name='initiate_mpesa_payment'),
     path('mpesa/status/<int:booking_id>/', views.payment_status, name='payment_status'),
     path('mpesa/callback/', views.mpesa_callback, name='mpesa_callback'),
 
