@@ -15,7 +15,6 @@ urlpatterns = [
     path('national-parks/', views.national_parks, name='national_parks'),
     path('national-park/<slug:slug>/', views.national_park_detail, name='national_park_detail'),
     # Payment URLs now require booking_id
-    path('payment/credit-card/<int:booking_id>/', views.payment_credit_card, name='payment_credit_card'),
     path('payment/mpesa/<int:booking_id>/', views.payment_mpesa, name='payment_mpesa'),
     path('payment/paypal/<int:booking_id>/', views.payment_paypal, name='payment_paypal'),
     path('payment/bank-transfer/<int:booking_id>/', views.payment_bank_transfer, name='payment_bank_transfer'),
@@ -33,6 +32,7 @@ urlpatterns = [
 
     # Stripe
     path('stripe/create-session/<int:booking_id>/', views.create_stripe_checkout_session, name='create_stripe_checkout_session'),
+    path('stripe/return/<int:booking_id>/', views.stripe_return, name='stripe_return'),
     path('stripe/success/<int:booking_id>/', views.stripe_success, name='stripe_success'),
     path('stripe/cancel/<int:booking_id>/', views.stripe_cancel, name='stripe_cancel'),
     path('stripe/webhook/', views.stripe_webhook, name='stripe_webhook'),

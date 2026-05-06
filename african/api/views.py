@@ -20,7 +20,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.db import transaction
 from .models import Tour, Booking, PaymentTransaction, SliderImage, BlogPost, NationalPark
-from .forms import TourBookingForm, PaymentMethodForm, CreditCardPaymentForm, MpesaPaymentForm, PayPalPaymentForm, BankTransferForm
+from .forms import TourBookingForm, PaymentMethodForm, MpesaPaymentForm, PayPalPaymentForm, BankTransferForm
 import uuid
 from django.conf import settings
 from django.http import HttpResponse
@@ -158,11 +158,14 @@ def create_stripe_checkout_session(request, booking_id):
     booking = get_object_or_404(Booking, id=booking_id, user=request.user)
     if booking.payment_status == 'pending':
         try:
+            stripe.api_key = settings.STRIPE_SECRET_KEY
             checkout_session = stripe.checkout.Session.create(
+                ui_mode='embedded_page',
+                return_url=request.build_absolute_uri(reverse('api:stripe_return', kwargs={'booking_id': booking_id})) + '?session_id={CHECKOUT_SESSION_ID}',
                 payment_method_types=['card'],
                 line_items=[{
                     'price_data': {
-                        'currency': 'usd',
+                        'currency': 'kes',
                         'product_data': {
                             'name': booking.tour.name,
                         },
@@ -171,18 +174,42 @@ def create_stripe_checkout_session(request, booking_id):
                     'quantity': booking.number_of_people,
                 }],
                 mode='payment',
-                success_url=request.build_absolute_uri(f'/payments/stripe/success/{booking_id}/'),
-                cancel_url=request.build_absolute_uri(f'/payments/stripe/cancel/{booking_id}/'),
                 client_reference_id=booking_id,
             )
             # Save the session ID to track the payment
             booking.transaction_id = checkout_session.id
             booking.save()
-            return redirect(checkout_session.url, code=303)
+            return render(request, 'main/payment_stripe.html', {
+                'client_secret': checkout_session.client_secret,
+                'stripe_public_key': settings.STRIPE_PUBLIC_KEY,
+                'booking': booking
+            })
         except Exception as e:
-            messages.error(request, f"Could not create Stripe session: {str(e)}")
-            return redirect('payment_method_select')
-    return redirect('payment_method_select')
+            print("STRIPE ERROR:", str(e))
+            return HttpResponse(f"<h3>Stripe Error</h3><p>{str(e)}</p>")
+    return redirect('api:payment_method_select')
+
+@login_required
+def stripe_return(request, booking_id):
+    booking = get_object_or_404(Booking, id=booking_id, user=request.user)
+    session_id = request.GET.get('session_id')
+    
+    if not session_id:
+        messages.error(request, "Invalid payment return.")
+        return redirect('api:payment_method_select')
+        
+    try:
+        stripe.api_key = settings.STRIPE_SECRET_KEY
+        session = stripe.checkout.Session.retrieve(session_id)
+        
+        if session.status == 'complete':
+            return redirect('api:stripe_success', booking_id=booking_id)
+        else:
+            messages.warning(request, "Payment was not completed. You can try again.")
+            return redirect('api:payment_method_select')
+    except Exception as e:
+        messages.error(request, f"Error verifying payment: {str(e)}")
+        return redirect('api:payment_method_select')
 
 def stripe_success(request, booking_id):
     """View for successful Stripe payment."""
@@ -207,45 +234,6 @@ def stripe_cancel(request, booking_id):
     booking = get_object_or_404(Booking, id=booking_id, user=request.user)
     messages.warning(request, "Payment was cancelled. You can try again.")
     return redirect('payment_method_select')
-
-
-
-
-@csrf_exempt
-def stripe_webhook(request):
-    payload = request.body
-    sig_header = request.META['HTTP_STRIPE_SIGNATURE']
-    endpoint_secret = os.getenv('STRIPE_WEBHOOK_SECRET') # Add this to your .env
-
-    try:
-        event = stripe.Webhook.construct_event(
-            payload, sig_header, endpoint_secret
-        )
-    except ValueError:
-        return HttpResponse(status=400)
-    except stripe.error.SignatureVerificationError:
-        return HttpResponse(status=400)
-
-    # Handle the checkout.session.completed event
-    if event['type'] == 'checkout.session.completed':
-        session = event['data']['object']
-        booking_id = session.get('client_reference_id')
-        try:
-            booking = Booking.objects.get(id=booking_id)
-            if booking.payment_status != 'completed':
-                booking.payment_status = 'completed'
-                booking.status = 'confirmed'
-                booking.save()
-                PaymentTransaction.objects.create(
-                    booking=booking,
-                    payment_method=booking.payment_method,
-                    amount=booking.total_price,
-                    transaction_id=session.id,
-                    status='completed'
-                )
-        except Booking.DoesNotExist:
-            print(f"Booking not found for ID: {booking_id}")
-    return HttpResponse(status=200)
 
 
 
@@ -431,7 +419,7 @@ def payment_method_select(request):
             
             # Redirect to the specific payment page WITH the booking_id
             if payment_method == 'credit_card':
-                return redirect('main:payment_credit_card', booking_id=booking_id)
+                return redirect('api:create_stripe_checkout_session', booking_id=booking_id)
             elif payment_method == 'mpesa':
                 return redirect('api:payment_mpesa', booking_id=booking_id)
             elif payment_method == 'paypal':
@@ -442,33 +430,6 @@ def payment_method_select(request):
         form = PaymentMethodForm()
     return render(request, 'main/payment_method_select.html', {'form': form})
 
-@login_required
-def payment_credit_card(request, booking_id):
-    booking = get_object_or_404(Booking, id=booking_id, user=request.user)
-    if booking.payment_status == 'completed':
-        messages.warning(request, "This booking has already been paid.")
-        return redirect('main:my_bookings')
-    
-    if request.method == 'POST':
-        form = CreditCardPaymentForm(request.POST)
-        if form.is_valid():
-            txn_id = f"CC_{uuid.uuid4().hex[:12].upper()}"
-            booking.payment_status = 'completed'
-            booking.status = 'confirmed'
-            booking.transaction_id = txn_id
-            booking.save()
-            PaymentTransaction.objects.create(
-                booking=booking,
-                payment_method='credit_card',
-                amount=booking.total_price,
-                transaction_id=txn_id,
-                payment_details={'card_last4': form.cleaned_data['card_number'][-4:]}
-            )
-            messages.success(request, "Payment successful! Your booking is confirmed.")
-            return redirect('main:booking_confirmation', booking_id=booking.id)
-    else:
-        form = CreditCardPaymentForm()
-    return render(request, 'main/payment_credit_card.html', {'booking': booking, 'form': form})
 
 @login_required
 def payment_mpesa(request, booking_id):

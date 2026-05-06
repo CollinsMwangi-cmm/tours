@@ -36,12 +36,7 @@ class PaymentMethodForm(forms.Form):
         widget=forms.RadioSelect(attrs={'class': 'payment-method-radio'})
     )
 
-class CreditCardPaymentForm(forms.Form):
-    card_number = forms.CharField(widget=forms.TextInput(attrs={'placeholder': '1234 5678 9012 3456', 'class': 'form-control'}))
-    card_name = forms.CharField(widget=forms.TextInput(attrs={'placeholder': 'Name on Card', 'class': 'form-control'}))
-    expiry_month = forms.ChoiceField(choices=[(f'{i:02d}', f'{i:02d}') for i in range(1,13)])
-    expiry_year = forms.ChoiceField(choices=[(str(i), str(i)) for i in range(2025,2036)])
-    cvv = forms.CharField(widget=forms.PasswordInput(attrs={'class': 'form-control'}))
+
 
 class MpesaPaymentForm(forms.Form):
     phone_number = forms.CharField(widget=forms.TextInput(attrs={'placeholder': '254712345678', 'class': 'form-control'}))
