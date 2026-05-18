@@ -1,0 +1,49 @@
+{% extends 'main/base.html' %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-md-6 text-center">
+            <h2 class="mb-4">Complete Your Payment</h2>
+            
+            <div class="card shadow-sm mb-4">
+                <div class="card-body">
+                    <h5 class="card-title">{{ booking.tour.name }}</h5>
+                    <p class="card-text">Total Amount to Pay:</p>
+                    <h3 class="text-primary mb-4">KES {{ booking.total_price }}</h3>
+                    
+                    <button type="button" class="btn btn-success btn-lg px-5" onclick="payWithPaystack()">
+                        Pay Securely with Paystack
+                    </button>
+                    <div class="mt-3">
+                        <a href="{% url 'api:payment_method_select' %}" class="text-muted">Cancel and choose another method</a>
+                    </div>
+                </div>
+            </div>
+            
+        </div>
+    </div>
+</div>
+
+<script src="https://js.paystack.co/v1/inline.js"></script>
+<script>
+    function payWithPaystack() {
+        let handler = PaystackPop.setup({
+            key: '{{ paystack_public_key }}', 
+            email: '{{ user_email }}',
+            amount: {{ amount_in_cents }}, 
+            currency: 'KES', // Adjust this if you use a different currency (e.g., 'NGN', 'USD')
+            ref: 'BKG_' + {{ booking.id }} + '_' + Math.floor((Math.random() * 1000000000) + 1), // Generates a unique reference
+            onClose: function(){
+                alert('Payment window closed. You can click the button to try again.');
+            },
+            callback: function(response){
+                // On success, redirect to the Django verification URL with the reference
+                let verifyUrl = "{% url 'api:verify_paystack_payment' booking.id %}?reference=" + response.reference;
+                window.location.href = verifyUrl;
+            }
+        });
+        handler.openIframe();
+    }
+</script>
+{% endblock %}

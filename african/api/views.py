@@ -9,7 +9,7 @@ import logging
 
 
 # main/views.py (corrected stripe_webhook function)
-import stripe
+
 from django.conf import settings
 from django.views.decorators.csrf import csrf_exempt
 from django.http import HttpResponse
@@ -152,9 +152,9 @@ def mpesa_callback(request):
 
    
    
-
+"""
 def create_stripe_checkout_session(request, booking_id):
-    """Create a Stripe Checkout Session and redirect user to payment page."""
+    # Create a Stripe Checkout Session and redirect user to payment page.
     booking = get_object_or_404(Booking, id=booking_id, user=request.user)
     if booking.payment_status == 'pending':
         try:
@@ -212,7 +212,7 @@ def stripe_return(request, booking_id):
         return redirect('api:payment_method_select')
 
 def stripe_success(request, booking_id):
-    """View for successful Stripe payment."""
+    # View for successful Stripe payment.
     booking = get_object_or_404(Booking, id=booking_id, user=request.user)
     # Update booking status (webhook should also do this)
     if booking.payment_status != 'completed':
@@ -230,14 +230,81 @@ def stripe_success(request, booking_id):
     return redirect('booking_confirmation', booking_id=booking.id)
 
 def stripe_cancel(request, booking_id):
-    """View for cancelled Stripe payment."""
+    # View for cancelled Stripe payment.
     booking = get_object_or_404(Booking, id=booking_id, user=request.user)
     messages.warning(request, "Payment was cancelled. You can try again.")
     return redirect('payment_method_select')
 
+"""
 
+@login_required
+def payment_paystack(request, booking_id):
+    """View to initialize and render the Paystack payment page."""
+    booking = get_object_or_404(Booking, id=booking_id, user=request.user)
+    
+    if booking.payment_status == 'completed':
+        messages.warning(request, "This booking has already been paid.")
+        return redirect('api:my_bookings')
+        
+   
+    amount_in_cents = int(booking.total_price * 100)
+    
+    context = {
+        'booking': booking,
+        'amount_in_cents': amount_in_cents,
+        'paystack_public_key': settings.PAYSTACK_PUBLIC_KEY,
+        'user_email': request.user.email,
+    }
+    return render(request, 'main/payment_paystack.html', context)
 
-
+@login_required
+def verify_paystack_payment(request, booking_id):
+    """Callback view to verify the transaction from Paystack servers."""
+    booking = get_object_or_404(Booking, id=booking_id, user=request.user)
+    reference = request.GET.get('reference')
+    
+    if not reference:
+        messages.error(request, "Invalid payment reference.")
+        return redirect('api:payment_method_select')
+        
+    url = f"https://api.paystack.co/transaction/verify/{reference}"
+    headers = {
+        "Authorization": f"Bearer {settings.PAYSTACK_SECRET_KEY}"
+    }
+    
+    try:
+        response = requests.get(url, headers=headers)
+        response_data = response.json()
+        
+        
+        if response_data.get('status') == True and response_data.get('data', {}).get('status') == 'success':
+            
+            
+            if booking.payment_status != 'completed':
+                booking.payment_status = 'completed'
+                booking.status = 'confirmed'
+                booking.transaction_id = reference
+                booking.save()
+                
+                PaymentTransaction.objects.create(
+                    booking=booking,
+                    payment_method='paystack',
+                    amount=booking.total_price,
+                    transaction_id=reference,
+                    status='completed',
+                    payment_details=response_data.get('data', {})
+                )
+            
+            messages.success(request, "Paystack payment successful! Your booking is confirmed.")
+            return redirect('api:booking_confirmation', booking_id=booking.id)
+        else:
+            # Payment failed or was not successful
+            messages.error(request, "Payment could not be verified. Please try again.")
+            return redirect('api:payment_method_select')
+            
+    except requests.exceptions.RequestException as e:
+        messages.error(request, f"Error communicating with Paystack: {str(e)}")
+        return redirect('api:payment_method_select')
 
 
 
@@ -419,7 +486,7 @@ def payment_method_select(request):
             
             # Redirect to the specific payment page WITH the booking_id
             if payment_method == 'credit_card':
-                return redirect('api:create_stripe_checkout_session', booking_id=booking_id)
+                return redirect('api:payment_paystack', booking_id=booking_id)
             elif payment_method == 'mpesa':
                 return redirect('api:payment_mpesa', booking_id=booking_id)
             elif payment_method == 'paypal':

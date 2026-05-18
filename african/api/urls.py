@@ -30,13 +30,9 @@ urlpatterns = [
     path('mpesa/status/<int:booking_id>/', views.payment_status, name='payment_status'),
     path('mpesa/callback/', views.mpesa_callback, name='mpesa_callback'),
 
-    # Stripe
-    path('stripe/create-session/<int:booking_id>/', views.create_stripe_checkout_session, name='create_stripe_checkout_session'),
-    path('stripe/return/<int:booking_id>/', views.stripe_return, name='stripe_return'),
-    path('stripe/success/<int:booking_id>/', views.stripe_success, name='stripe_success'),
-    path('stripe/cancel/<int:booking_id>/', views.stripe_cancel, name='stripe_cancel'),
-    path('stripe/webhook/', views.stripe_webhook, name='stripe_webhook'),
-
+    #paystack
+    path('payment/paystack/<int:booking_id>/', views.payment_paystack, name='payment_paystack'),
+    path('payment/paystack/verify/<int:booking_id>/', views.verify_paystack_payment, name='verify_paystack_payment'),
   
    
 ]
